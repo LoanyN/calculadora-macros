@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de macros</title>
+
+<!-- 1) Cuando crees tu contenedor en Google Tag Manager, cambia GTM-XXXXXXX por tu ID (en las dos partes: aquí y en el <noscript>) -->
+<script>
+window.dataLayer = window.dataLayer || [];
+(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
+var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
+j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-XXXXXXX');
+</script>
+
+<style>
+:root{
+  --fondo:#E9EEF3; --tinta:#13243B; --suave:#5A6B80; --linea:#C5D0DB;
+  --panel:#FFFFFF; --acento:#1F6F5C; --acento-osc:#164F42;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 20px 56px}
+h1{font:700 2rem/1.15 Georgia,"Times New Roman",serif;margin:0 0 6px}
+.sub{color:var(--suave);margin:0 0 28px;max-width:60ch}
+form{background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:22px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label{display:flex;flex-direction:column;font-size:.9rem;color:var(--suave);gap:4px}
+input,select{font:inherit;color:var(--tinta);padding:9px 10px;border:1px solid var(--linea);border-radius:6px;background:#fff}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acento);outline-offset:1px}
+.ancho{grid-column:1/-1}
+button{font:600 1rem inherit;font-family:inherit;padding:12px;border:0;border-radius:6px;background:var(--acento);color:#fff;cursor:pointer}
+button:hover{background:var(--acento-osc)}
+#resultado{margin-top:24px;background:var(--tinta);color:#fff;border-radius:10px;padding:24px}
+#resultado[hidden]{display:none}
+.kcal{font:700 3rem/1 Georgia,serif;margin:0}
+.kcal small{font:400 1rem "Segoe UI",sans-serif;opacity:.75;margin-left:6px}
+.macros{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.macros div{border-top:2px solid var(--acento);padding-top:8px}
+.macros b{display:block;font-size:1.5rem}
+#copiar{background:transparent;border:1px solid #fff;padding:8px 14px}
+#copiar:hover{background:rgba(255,255,255,.12)}
+.nota{font-size:.8rem;color:var(--suave);margin-top:20px}
+@media(max-width:520px){form{grid-template-columns:1fr}.macros{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-XXXXXXX" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+<main>
+  <h1>Calculadora de macros</h1>
+  <p class="sub">Escribe tus datos y elige tu objetivo. Te mostramos calorías diarias y reparto de proteína, grasa y carbohidratos.</p>
+
+  <form id="forma">
+    <label>Sexo
+      <select id="sexo"><option value="m">Mujer</option><option value="h">Hombre</option></select>
+    </label>
+    <label>Edad (años)
+      <input id="edad" type="number" min="14" max="90" value="22" required>
+    </label>
+    <label>Peso (kg)
+      <input id="peso" type="number" min="30" max="250" step="0.1" value="60" required>
+    </label>
+    <label>Estatura (cm)
+      <input id="altura" type="number" min="120" max="230" value="165" required>
+    </label>
+    <label>Actividad
+      <select id="actividad">
+        <option value="1.2">Casi nada</option>
+        <option value="1.375">1 a 3 días de ejercicio</option>
+        <option value="1.55" selected>3 a 5 días de ejercicio</option>
+        <option value="1.725">6 a 7 días de ejercicio</option>
+      </select>
+    </label>
+    <label>Objetivo
+      <select id="objetivo">
+        <option value="definicion">Perder grasa</option>
+        <option value="mantenimiento" selected>Mantener peso</option>
+        <option value="volumen">Ganar músculo</option>
+      </select>
+    </label>
+    <button class="ancho" type="submit">Calcular macros</button>
+  </form>
+
+  <section id="resultado" hidden aria-live="polite">
+    <p class="kcal"><span id="kcal">0</span><small>kcal al día</small></p>
+    <div class="macros">
+      <div><b id="prot">0 g</b>Proteína</div>
+      <div><b id="gras">0 g</b>Grasa</div>
+      <div><b id="carb">0 g</b>Carbohidratos</div>
+    </div>
+    <button id="copiar" type="button">Copiar resultado</button>
+  </section>
+
+  <p class="nota">Estimación con la fórmula Mifflin-St Jeor. No sustituye la opinión de un nutriólogo.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const ajuste = {definicion: -400, mantenimiento: 0, volumen: 300};
+let ultimo = "";
+
+function registrar(evento, datos){
+  // Cada push al dataLayer es un evento que GTM puede enviar a GA4
+  window.dataLayer.push(Object.assign({event: evento}, datos || {}));
+}
+
+$("forma").addEventListener("submit", e => {
+  e.preventDefault();
+  const peso = +$("peso").value, altura = +$("altura").value, edad = +$("edad").value;
+  const base = 10*peso + 6.25*altura - 5*edad + ($("sexo").value === "h" ? 5 : -161);
+  const objetivo = $("objetivo").value;
+  const kcal = Math.round(base * +$("actividad").value + ajuste[objetivo]);
+  const prot = Math.round(peso * 1.8);
+  const gras = Math.round(peso * 0.9);
+  const carb = Math.max(0, Math.round((kcal - prot*4 - gras*9) / 4));
+
+  $("kcal").textContent = kcal;
+  $("prot").textContent = prot + " g";
+  $("gras").textContent = gras + " g";
+  $("carb").textContent = carb + " g";
+  $("resultado").hidden = false;
+  ultimo = `${kcal} kcal | Proteína ${prot} g | Grasa ${gras} g | Carbohidratos ${carb} g`;
+
+  registrar("calcular_macros", {parametro_objetivo: objetivo, parametro_calorias: kcal});
+});
+
+$("objetivo").addEventListener("change", e =>
+  registrar("cambio_objetivo", {parametro_objetivo: e.target.value}));
+
+$("copiar").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(ultimo); $("copiar").textContent = "Copiado"; }
+  catch(_) { $("copiar").textContent = "No se pudo copiar"; }
+  registrar("copiar_resultado");
+});
+</script>
+</body>
+</html>
